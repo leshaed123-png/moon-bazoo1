@@ -1,57 +1,22 @@
-name: Build Unity for macOS (via Linux)
+name: Acquire Unity Activation File
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
 
 jobs:
-  build-mac:
-    name: Build macOS (.app in .zip)
-    runs-on: ubuntu-latest # Запускается мгновенно и экономит минуты GitHub
-
+  activation:
+    name: Request manual activation file
+    runs-on: ubuntu-latest
     steps:
-      # 1. Скачиваем репозиторий
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          lfs: true
 
-      # 2. Распаковываем ваш ZIP-архив с проектом
-      - name: Unzip Unity Project
-        run: |
-          mkdir -p ./UnityProject
-          unzip -q moon-bazoo-scaffold.zip -d ./UnityProject
-          if [ ! -d "./UnityProject/Assets" ]; then
-            SUBDIR=$(find ./UnityProject -maxdepth 2 -name "Assets" -exec dirname {} \; | head -n 1)
-            mv "$SUBDIR"/* ./UnityProject/
-          fi
+      - name: Request manual activation file
+        id: getManualLicenseFile
+        uses: game-ci/unity-request-activation-file@v2
 
-      # 3. Собираем игру под macOS через готовый Docker-образ Unity
-      - name: Build Unity Project
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: ./UnityProject
-          targetPlatform: StandaloneOSX
-          buildName: MoonBazoo
-          versioning: None
-
-      # 4. Упаковываем готовое .app в ZIP (с сохранением прав на запуск для Mac)
-      - name: Package into ZIP
-        run: |
-          mkdir -p ./release
-          chmod -R +x ./build/StandaloneOSX/MoonBazoo.app/Contents/MacOS/
-          cd ./build/StandaloneOSX
-          zip -r -y ../../release/MoonBazoo-macOS.zip MoonBazoo.app
-
-      # 5. Загружаем готовый архив для скачивания
-      - name: Upload Build Artifacts
+      - name: Expose as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MoonBazoo-macOS-Build
-          path: ./release/MoonBazoo-macOS.zip
-
+          name: Unity_v2022.3.alf
+          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
