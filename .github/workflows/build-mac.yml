@@ -23,13 +23,22 @@ jobs:
       - name: Unzip moon-bazoo-scaffold.zip
         id: unzip_project
         run: |
-          # Добавляем папку в локальный игнор Git, чтобы рабочая ветка оставалась "чистой"
           echo "extracted_project/" >> .git/info/exclude
-          
           unzip -q moon-bazoo-scaffold.zip -d extracted_project
           
           VERSION_FILE=$(find extracted_project -name "ProjectVersion.txt" | head -n 1)
           PROJECT_DIR=$(dirname "$(dirname "$VERSION_FILE")")
+          
+          # Автоматически включаем модуль Physics 2D в manifest.json
+          python3 -c '
+          import json, sys
+          path = sys.argv[1] + "/Packages/manifest.json"
+          with open(path, "r") as f:
+              data = json.load(f)
+          data.setdefault("dependencies", {})["com.unity.modules.physics2d"] = "1.0.0"
+          with open(path, "w") as f:
+              json.dump(data, f, indent=2)
+          ' "$PROJECT_DIR"
           
           echo "Путь к проекту: $PROJECT_DIR"
           echo "project_path=$PROJECT_DIR" >> $GITHUB_OUTPUT
