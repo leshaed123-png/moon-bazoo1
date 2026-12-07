@@ -23,9 +23,11 @@ jobs:
       - name: Unzip moon-bazoo-scaffold.zip
         id: unzip_project
         run: |
+          # Добавляем папку в локальный игнор Git, чтобы рабочая ветка оставалась "чистой"
+          echo "extracted_project/" >> .git/info/exclude
+          
           unzip -q moon-bazoo-scaffold.zip -d extracted_project
           
-          # Автоматически находим корень Unity-проекта внутри распакованного архива
           VERSION_FILE=$(find extracted_project -name "ProjectVersion.txt" | head -n 1)
           PROJECT_DIR=$(dirname "$(dirname "$VERSION_FILE")")
           
@@ -41,6 +43,7 @@ jobs:
         with:
           targetPlatform: ${{ matrix.targetPlatform }}
           projectPath: ${{ steps.unzip_project.outputs.project_path }}
+          versioning: None
 
       - name: Upload build
         uses: actions/upload-artifact@v4
