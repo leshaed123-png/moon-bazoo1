@@ -1,22 +1,46 @@
-name: Acquire Unity Activation File
+name: Build Unity Project
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
-  activation:
-    name: Request manual activation file
+  build:
+    name: Build for ${{ matrix.targetPlatform }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Укажите нужные платформы (например: StandaloneWindows64, WebGL, Android)
+        targetPlatform:
+          - StandaloneWindows64
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Request manual activation file
-        id: getManualLicenseFile
-        uses: game-ci/unity-request-activation-file@v2
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-${{ matrix.targetPlatform }}-
+            Library-
 
-      - name: Expose as artifact
+      - name: Build project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ matrix.targetPlatform }}
+
+      - name: Upload build
         uses: actions/upload-artifact@v4
         with:
-          name: Unity_v2022.3.alf
-          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
+          name: Build-${{ matrix.targetPlatform }}
+          path: build/${{ matrix.targetPlatform }}
