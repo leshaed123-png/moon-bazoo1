@@ -12,7 +12,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Укажите нужные платформы (например: StandaloneWindows64, WebGL, Android)
         targetPlatform:
           - StandaloneWindows64
     steps:
@@ -21,14 +20,11 @@ jobs:
         with:
           lfs: true
 
-      - name: Cache Library
-        uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-${{ matrix.targetPlatform }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-${{ matrix.targetPlatform }}-
-            Library-
+      - name: Unzip project
+        run: |
+          unzip -q project.zip -d extracted_project
+          # Выводим структуру, чтобы в логах было видно имя папки
+          ls -la extracted_project
 
       - name: Build project
         uses: game-ci/unity-builder@v4
@@ -38,6 +34,9 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: ${{ matrix.targetPlatform }}
+          # Если папки Assets и ProjectSettings лежат прямо в архиве без общей папки, оставьте:
+          projectPath: extracted_project
+          # Если внутри архива есть ещё одна папка (например, Game), напишите: extracted_project/Game
 
       - name: Upload build
         uses: actions/upload-artifact@v4
