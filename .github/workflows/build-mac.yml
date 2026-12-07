@@ -57,7 +57,7 @@ jobs:
               scenes.append("Assets/Scenes/Main.unity")
 
           build_settings_path = os.path.join(project_dir, "ProjectSettings", "EditorBuildSettings.asset")
-          scenes_yaml = "m_Scenes:\n"
+          scenes_yaml = ""
           for s in scenes:
               meta_path = os.path.join(project_dir, s + ".meta")
               guid = uuid.uuid4().hex
@@ -71,12 +71,18 @@ jobs:
                       mf.write(f"fileFormatVersion: 2\nguid: {guid}\n")
               scenes_yaml += f"  - enabled: 1\n    path: {s}\n    guid: {guid}\n"
 
-          with open(build_settings_path, "r") as f:
-              content = f.read()
-
-          content = re.sub(r"m_Scenes:.*?(?=\n  m_|\Z)", scenes_yaml.rstrip(), content, flags=re.DOTALL)
+          full_asset = (
+              "%YAML 1.1\n"
+              "%TAG !u! tag:unity3d.com,2011:\n"
+              "--- !u!1045 &1\n"
+              "EditorBuildSettings:\n"
+              "  m_ObjectHideFlags: 0\n"
+              "  serializedVersion: 2\n"
+              "  m_Scenes:\n"
+              f"{scenes_yaml}"
+          )
           with open(build_settings_path, "w") as f:
-              f.write(content)
+              f.write(full_asset)
           ' "$PROJECT_DIR"
           
           echo "project_path=$PROJECT_DIR" >> $GITHUB_OUTPUT
