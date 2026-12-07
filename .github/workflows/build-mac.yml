@@ -1,4 +1,4 @@
-name: Build Unity for macOS
+name: Build Unity for macOS (via Linux)
 
 on:
   workflow_dispatch:
@@ -7,15 +7,17 @@ on:
 
 jobs:
   build-mac:
-    name: Build macOS (.app + .dmg + .zip)
-    runs-on: macos-latest
+    name: Build macOS (.app in .zip)
+    runs-on: ubuntu-latest # Запускается мгновенно и экономит минуты GitHub
 
     steps:
+      # 1. Скачиваем репозиторий
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           lfs: true
 
+      # 2. Распаковываем ваш ZIP-архив с проектом
       - name: Unzip Unity Project
         run: |
           mkdir -p ./UnityProject
@@ -25,6 +27,7 @@ jobs:
             mv "$SUBDIR"/* ./UnityProject/
           fi
 
+      # 3. Собираем игру под macOS через готовый Docker-образ Unity
       - name: Build Unity Project
         uses: game-ci/unity-builder@v4
         env:
@@ -37,14 +40,18 @@ jobs:
           buildName: MoonBazoo
           versioning: None
 
-      - name: Package into ZIP and DMG
+      # 4. Упаковываем готовое .app в ZIP (с сохранением прав на запуск для Mac)
+      - name: Package into ZIP
         run: |
           mkdir -p ./release
-          ditto -c -k --sequesterRsrc --keepParent ./build/StandaloneOSX/MoonBazoo.app ./release/MoonBazoo-macOS.zip
-          hdiutil create -volname "MoonBazoo" -srcfolder ./build/StandaloneOSX/MoonBazoo.app -ov -format UDZO ./release/MoonBazoo-macOS.dmg
+          chmod -R +x ./build/StandaloneOSX/MoonBazoo.app/Contents/MacOS/
+          cd ./build/StandaloneOSX
+          zip -r -y ../../release/MoonBazoo-macOS.zip MoonBazoo.app
 
+      # 5. Загружаем готовый архив для скачивания
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MoonBazoo-macOS-Builds
-          path: ./release/*
+          name: MoonBazoo-macOS-Build
+          path: ./release/MoonBazoo-macOS.zip
+
