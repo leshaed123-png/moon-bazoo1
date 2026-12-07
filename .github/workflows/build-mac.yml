@@ -20,7 +20,7 @@ jobs:
         with:
           lfs: true
 
-      - name: Unzip moon-bazoo-scaffold.zip
+      - name: Unzip and prepare project
         id: unzip_project
         run: |
           echo "extracted_project/" >> .git/info/exclude
@@ -29,18 +29,56 @@ jobs:
           VERSION_FILE=$(find extracted_project -name "ProjectVersion.txt" | head -n 1)
           PROJECT_DIR=$(dirname "$(dirname "$VERSION_FILE")")
           
-          # Автоматически включаем модуль Physics 2D в manifest.json
           python3 -c '
-          import json, sys
-          path = sys.argv[1] + "/Packages/manifest.json"
-          with open(path, "r") as f:
+          import json, os, re, sys, uuid
+
+          project_dir = sys.argv[1]
+
+          manifest_path = os.path.join(project_dir, "Packages", "manifest.json")
+          with open(manifest_path, "r") as f:
               data = json.load(f)
           data.setdefault("dependencies", {})["com.unity.modules.physics2d"] = "1.0.0"
-          with open(path, "w") as f:
+          with open(manifest_path, "w") as f:
               json.dump(data, f, indent=2)
+
+          scenes = []
+          for root, _, files in os.walk(os.path.join(project_dir, "Assets")):
+              for file in sorted(files):
+                  if file.endswith(".unity"):
+                      rel_path = os.path.relpath(os.path.join(root, file), project_dir).replace("\\", "/")
+                      scenes.append(rel_path)
+
+          if not scenes:
+              scenes_dir = os.path.join(project_dir, "Assets", "Scenes")
+              os.makedirs(scenes_dir, exist_ok=True)
+              scene_file = os.path.join(scenes_dir, "Main.unity")
+              with open(scene_file, "w") as f:
+                  f.write("%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!29 &1\nOcclusionCullingSettings:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n")
+              scenes.append("Assets/Scenes/Main.unity")
+
+          build_settings_path = os.path.join(project_dir, "ProjectSettings", "EditorBuildSettings.asset")
+          scenes_yaml = "m_Scenes:\n"
+          for s in scenes:
+              meta_path = os.path.join(project_dir, s + ".meta")
+              guid = uuid.uuid4().hex
+              if os.path.exists(meta_path):
+                  with open(meta_path, "r") as mf:
+                      m = re.search(r"guid:\s*([0-9a-fA-F]{32})", mf.read())
+                      if m:
+                          guid = m.group(1)
+              else:
+                  with open(meta_path, "w") as mf:
+                      mf.write(f"fileFormatVersion: 2\nguid: {guid}\n")
+              scenes_yaml += f"  - enabled: 1\n    path: {s}\n    guid: {guid}\n"
+
+          with open(build_settings_path, "r") as f:
+              content = f.read()
+
+          content = re.sub(r"m_Scenes:.*?(?=\n  m_|\Z)", scenes_yaml.rstrip(), content, flags=re.DOTALL)
+          with open(build_settings_path, "w") as f:
+              f.write(content)
           ' "$PROJECT_DIR"
           
-          echo "Путь к проекту: $PROJECT_DIR"
           echo "project_path=$PROJECT_DIR" >> $GITHUB_OUTPUT
 
       - name: Build project
