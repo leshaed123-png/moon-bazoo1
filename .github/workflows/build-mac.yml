@@ -1,0 +1,57 @@
+name: Build Unity for macOS
+
+on:
+  workflow_dispatch: # Запуск вручную через вкладку Actions на GitHub
+  push:
+    branches: [ main ] # Или уберите этот блок, если нужен только ручной запуск
+
+jobs:
+  build-mac:
+    name: Build macOS (.app + .dmg + .zip)
+    runs-on: macos-latest # Используем облачный Mac от GitHub
+
+    steps:
+      # 1. Скачиваем репозиторий
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # 2. Распаковываем ваш ZIP-архив с проектом
+      - name: Unzip Unity Project
+        run: |
+          mkdir -p ./UnityProject
+          unzip -q project.zip -d ./UnityProject
+          # Если внутри архива была корневая папка, выносим её содержимое на уровень выше:
+          if [ ! -d "./UnityProject/Assets" ]; then
+            SUBDIR=$(find ./UnityProject -maxdepth 2 -name "Assets" -exec dirname {} \; | head -n 1)
+            mv "$SUBDIR"/* ./UnityProject/
+          fi
+
+      # 3. Собираем игру через Unity (используя GameCI)
+      - name: Build Unity Project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ./UnityProject
+          targetPlatform: StandaloneOSX
+          buildName: MyGame
+
+      # 4. Упаковываем готовое .app в .zip и .dmg
+      - name: Package into ZIP and DMG
+        run: |
+          mkdir -p ./release
+          # Упаковка в ZIP (с сохранением прав доступа macOS)
+          ditto -c -k --sequesterRsrc --keepParent ./build/StandaloneOSX/MyGame.app ./release/MyGame-macOS.zip
+          # Создание DMG образа
+          hdiutil create -volname "MyGame" -srcfolder ./build/StandaloneOSX/MyGame.app -ov -format UDZO ./release/MyGame-macOS.dmg
+
+      # 5. Загружаем готовые файлы, чтобы их можно было скачать в GitHub
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyGame-macOS-Builds
+          path: ./release/*
