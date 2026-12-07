@@ -35,6 +35,7 @@ jobs:
           projectPath: ./UnityProject
           targetPlatform: StandaloneOSX
           buildName: MoonBazoo
+          versioning: None
 
       - name: Package into ZIP and DMG
         run: |
