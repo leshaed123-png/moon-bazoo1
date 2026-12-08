@@ -40,7 +40,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
-          curl -fL -o /tmp/blender.tar.xz https://blender.org
+          URL_MAIN="https://blender.org"
+          URL_MIRROR="https://umu.se"
+          curl -fL -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/blender.tar.xz "$URL_MAIN" || curl -fL -o /tmp/blender.tar.xz "$URL_MIRROR"
           mkdir -p /tmp/blender
           tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
 
@@ -102,4 +104,3 @@ jobs:
         with:
           name: MoyBazu2026-mac
           path: MoyBazu2026-mac.zip
-
