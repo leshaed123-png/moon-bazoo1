@@ -11,6 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Распаковать проект
+        run: |
+          unzip -q MoyBazu2026-unity.zip
+          # Если внутри архива все файлы лежат в подпапке (например, MoyBazu2026-unity/),
+          # раскомментируйте следующую строку, чтобы поднять их в корень:
+          # [ -d MoyBazu2026-unity ] && cp -r MoyBazu2026-unity/. . && rm -rf MoyBazu2026-unity
+
       - name: Проверить секреты Unity
         env:
           LIC: ${{ secrets.UNITY_LICENSE }}
