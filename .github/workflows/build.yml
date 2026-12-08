@@ -1,0 +1,90 @@
+name: Build Mac
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Модели и сборка Unity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверить секреты Unity
+        env:
+          LIC: ${{ secrets.UNITY_LICENSE }}
+          MAIL: ${{ secrets.UNITY_EMAIL }}
+          PASS: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$LIC" ] || [ -z "$MAIL" ] || [ -z "$PASS" ]; then
+            echo "::error::Добавь секреты UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD (см. КАК_СОБРАТЬ.md)"
+            exit 1
+          fi
+
+      - name: Скачать Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
+          curl -fL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz
+          mkdir -p /tmp/blender
+          tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
+
+      - name: Сгенерировать 3D-модели
+        run: |
+          mkdir -p Assets/Resources/Models
+          /tmp/blender/blender -b --factory-startup --python-exit-code 1 -P blender/make_models.py -- --out Assets/Resources/Models
+          test "$(ls Assets/Resources/Models/*.fbx | wc -l)" -gt 10
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-mac-${{ hashFiles('Assets/**', 'Packages/**') }}
+          restore-keys: Library-mac-
+
+      - name: Собрать игру
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.3.28f1
+          targetPlatform: StandaloneOSX
+          buildMethod: Bazu.EditorTools.Build.CI
+          buildName: MoyBazu2026
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Упаковать
+        run: |
+          cd build/StandaloneOSX
+          sudo zip -qry "$GITHUB_WORKSPACE/raw.zip" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-app
+          path: raw.zip
+
+  sign:
+    name: Подпись на macOS
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-app
+
+      - name: Подписать и упаковать
+        run: |
+          mkdir out && unzip -q raw.zip -d out
+          APP=$(find out -maxdepth 2 -name '*.app' | head -n 1)
+          test -n "$APP"
+          chmod +x "$APP"/Contents/MacOS/*
+          codesign --force --deep -s - "$APP"
+          ditto -c -k --keepParent "$APP" MoyBazu2026-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoyBazu2026-mac
+          path: MoyBazu2026-mac.zip
