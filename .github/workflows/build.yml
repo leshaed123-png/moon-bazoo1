@@ -13,10 +13,17 @@ jobs:
 
       - name: Распаковать проект
         run: |
-          unzip -q MoyBazu2026-unity.zip
-          # Если внутри архива все файлы лежат в подпапке (например, MoyBazu2026-unity/),
-          # раскомментируйте следующую строку, чтобы поднять их в корень:
-          # [ -d MoyBazu2026-unity ] && cp -r MoyBazu2026-unity/. . && rm -rf MoyBazu2026-unity
+          mkdir -p /tmp/unpacked
+          unzip -q MoyBazu2026-unity.zip -d /tmp/unpacked
+          SCRIPT_PATH=$(find /tmp/unpacked -name "make_models.py" | head -n 1)
+          if [ -z "$SCRIPT_PATH" ]; then
+            echo "::error::Файл make_models.py не найден внутри MoyBazu2026-unity.zip!"
+            find /tmp/unpacked -maxdepth 3
+            exit 1
+          fi
+          PROJECT_ROOT=$(dirname "$(dirname "$SCRIPT_PATH")")
+          cp -r "$PROJECT_ROOT"/. .
+          rm -rf /tmp/unpacked
 
       - name: Проверить секреты Unity
         env:
@@ -33,7 +40,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
-          curl -fL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender5.2/blender-5.2.2-linux-x64.tar.xz
+          curl -fL -o /tmp/blender.tar.xz https://blender.org
           mkdir -p /tmp/blender
           tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
 
@@ -95,3 +102,4 @@ jobs:
         with:
           name: MoyBazu2026-mac
           path: MoyBazu2026-mac.zip
+
