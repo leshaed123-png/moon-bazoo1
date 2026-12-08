@@ -36,20 +36,17 @@ jobs:
             exit 1
           fi
 
-      - name: Скачать Blender
+      - name: Установить Blender
         run: |
           sudo apt-get update
           sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
-          URL_MAIN="https://blender.org"
-          URL_MIRROR="https://umu.se"
-          curl -fL -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/blender.tar.xz "$URL_MAIN" || curl -fL -o /tmp/blender.tar.xz "$URL_MIRROR"
-          mkdir -p /tmp/blender
-          tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
+          sudo snap install blender --channel=5.2lts/stable --classic
+          blender --version
 
       - name: Сгенерировать 3D-модели
         run: |
           mkdir -p Assets/Resources/Models
-          /tmp/blender/blender -b --factory-startup --python-exit-code 1 -P blender/make_models.py -- --out Assets/Resources/Models
+          blender -b --factory-startup --python-exit-code 1 -P blender/make_models.py -- --out Assets/Resources/Models
           test "$(ls Assets/Resources/Models/*.fbx | wc -l)" -gt 10
 
       - uses: actions/cache@v4
